@@ -67,6 +67,25 @@ const TITLES: Record<AutomationType, string> = {
   'mention-trigger': 'mention trigger',
 };
 
+/** A labelled on/off switch backed by a react-hook-form `register(...)` result. */
+function Switch({
+  label,
+  registration,
+}: {
+  label: string;
+  registration: ReturnType<ReturnType<typeof useForm>['register']>;
+}) {
+  return (
+    <label className="switch">
+      <input type="checkbox" {...registration} />
+      <span className="track">
+        <span className="thumb" />
+      </span>
+      <span className="switch-label">{label}</span>
+    </label>
+  );
+}
+
 export function AutomationForm() {
   const params = useParams<{ type: string; name?: string }>();
   const navigate = useNavigate();
@@ -141,9 +160,12 @@ export function AutomationForm() {
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <div className="modal-title">{title}</div>
-          <button className="modal-close" onClick={close} aria-label="Close" type="button">
-            ×
-          </button>
+          <div className="head-actions">
+            {validType && <Switch label="Enabled" registration={register('enabled')} />}
+            <button className="modal-close" onClick={close} aria-label="Close" type="button">
+              ×
+            </button>
+          </div>
         </div>
 
         {!validType ? (
@@ -190,15 +212,8 @@ export function AutomationForm() {
                       <input {...register('cwd')} placeholder="working directory (optional)" />
                     </label>
                     <div className="checks span2">
-                      <label className="check">
-                        <input type="checkbox" {...register('enabled')} /> Enabled
-                      </label>
-                      <label className="check">
-                        <input type="checkbox" {...register('catchup')} /> Catchup
-                      </label>
-                      <label className="check">
-                        <input type="checkbox" {...register('silent')} /> Silent
-                      </label>
+                      <Switch label="Catchup" registration={register('catchup')} />
+                      <Switch label="Silent" registration={register('silent')} />
                     </div>
                   </>
                 )}
@@ -241,12 +256,7 @@ export function AutomationForm() {
                       />
                     </label>
                     <div className="checks">
-                      <label className="check">
-                        <input type="checkbox" {...register('enabled')} /> Enabled
-                      </label>
-                      <label className="check">
-                        <input type="checkbox" {...register('require_mention')} /> Require mention
-                      </label>
+                      <Switch label="Require mention" registration={register('require_mention')} />
                     </div>
                   </>
                 )}
@@ -280,16 +290,11 @@ export function AutomationForm() {
                       />
                     </label>
                     <div className="checks span2">
-                      <label className="check">
-                        <input type="checkbox" {...register('enabled')} /> Enabled
-                      </label>
-                      <label className="check">
-                        <input type="checkbox" {...register('include_thread_replies')} /> Include
-                        thread replies
-                      </label>
-                      <label className="check">
-                        <input type="checkbox" {...register('dedup_per_thread')} /> Dedup per thread
-                      </label>
+                      <Switch
+                        label="Include thread replies"
+                        registration={register('include_thread_replies')}
+                      />
+                      <Switch label="Dedup per thread" registration={register('dedup_per_thread')} />
                     </div>
                   </>
                 )}
