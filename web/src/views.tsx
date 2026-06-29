@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Outlet, useNavigate } from 'react-router-dom';
 import cronstrue from 'cronstrue';
 import { api } from './api';
 
@@ -229,6 +229,8 @@ export function AutomationsView() {
               ))}
             </tbody>
           </table>
+
+          <Outlet />
         </>
       )}
     </Async>

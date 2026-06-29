@@ -32,9 +32,10 @@ export function App() {
         <Routes>
           <Route path="/" element={<Navigate to="/channels" replace />} />
           <Route path="/channels" element={<ChannelsView />} />
-          <Route path="/automations" element={<AutomationsView />} />
-          <Route path="/automations/:type/new" element={<AutomationForm />} />
-          <Route path="/automations/:type/:name/edit" element={<AutomationForm />} />
+          <Route path="/automations" element={<AutomationsView />}>
+            <Route path=":type/new" element={<AutomationForm />} />
+            <Route path=":type/:name/edit" element={<AutomationForm />} />
+          </Route>
           <Route path="/profiles" element={<ProfilesView />} />
           <Route path="/sessions" element={<SessionsView />} />
           <Route path="/logs" element={<LogsView />} />

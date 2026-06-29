@@ -61,6 +61,12 @@ function compact(values: FormValues): FormValues {
   return out;
 }
 
+const TITLES: Record<AutomationType, string> = {
+  schedule: 'schedule',
+  trigger: 'trigger',
+  'mention-trigger': 'mention trigger',
+};
+
 export function AutomationForm() {
   const params = useParams<{ type: string; name?: string }>();
   const navigate = useNavigate();
@@ -70,6 +76,8 @@ export function AutomationForm() {
   const t = (params.type ?? 'schedule') as AutomationType;
   const validType = TYPES.includes(t);
 
+  const close = () => navigate('/automations');
+
   const channels = useQuery({ queryKey: ['channels'], queryFn: api.channels });
   const existing = useQuery({
     queryKey: ['automation', t, name],
@@ -77,7 +85,7 @@ export function AutomationForm() {
     enabled: editing && validType,
   });
 
-  const { register, handleSubmit, control, reset, formState } = useForm<FormValues>({
+  const { register, handleSubmit, control, reset, watch, formState } = useForm<FormValues>({
     defaultValues: defaultsFor(validType ? t : 'schedule'),
   });
 
@@ -92,7 +100,7 @@ export function AutomationForm() {
         : api.createAutomation(t, compact(values)),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['automations'] });
-      navigate('/automations');
+      close();
     },
   });
 
@@ -100,183 +108,233 @@ export function AutomationForm() {
     mutationFn: () => api.deleteAutomation(t, name as string),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['automations'] });
-      navigate('/automations');
+      close();
     },
   });
 
-  if (!validType) return <p className="error">Unknown type: {params.type}</p>;
-
   const channelOptions = channels.data?.channels ?? [];
-  const ChannelSelect = ({ field }: { field: string }) => (
-    <select {...register(field, { required: true })}>
-      <option value="">— select channel —</option>
-      {channelOptions.map((c) => (
-        <option key={c.id} value={`#${c.name}`}>
-          #{c.name}
-        </option>
-      ))}
-    </select>
-  );
+  const ChannelSelect = ({ field }: { field: string }) => {
+    const current = (watch(field) as string) ?? '';
+    // Preserve a stored value that isn't a `#name` option (e.g. a raw channel ID),
+    // so editing doesn't silently drop it. Label it with the channel name if known.
+    const known = channelOptions.some((c) => `#${c.name}` === current);
+    const byId = channelOptions.find((c) => c.id === current);
+    return (
+      <select {...register(field, { required: true })}>
+        <option value="">— select channel —</option>
+        {current && !known && (
+          <option value={current}>{byId ? `#${byId.name} (${current})` : current}</option>
+        )}
+        {channelOptions.map((c) => (
+          <option key={c.id} value={`#${c.name}`}>
+            #{c.name}
+          </option>
+        ))}
+      </select>
+    );
+  };
+
+  const title = editing ? `Edit ${name}` : `New ${TITLES[validType ? t : 'schedule']}`;
 
   return (
-    <form className="auto-form" onSubmit={handleSubmit((v) => save.mutate(v))}>
-      <h3>{editing ? `Edit ${name}` : `New ${t}`}</h3>
-      {save.error && <p className="error">{(save.error as Error).message}</p>}
-
-      <label>
-        Name
-        <input {...register('name', { required: true })} />
-      </label>
-      <label className="row">
-        <input type="checkbox" {...register('enabled')} /> Enabled
-      </label>
-
-      {t === 'schedule' && (
-        <>
-          <label>
-            Cron
-            <input {...register('cron', { required: true })} />
-          </label>
-          <label>
-            Channel
-            <ChannelSelect field="channel" />
-          </label>
-          <label>
-            Timezone
-            <input {...register('timezone')} />
-          </label>
-          <label>
-            cwd
-            <input {...register('cwd')} />
-          </label>
-          <label className="row">
-            <input type="checkbox" {...register('catchup')} /> Catchup
-          </label>
-          <label className="row">
-            <input type="checkbox" {...register('silent')} /> Silent
-          </label>
-        </>
-      )}
-
-      {t === 'trigger' && (
-        <>
-          <label>
-            Patterns
-            <Controller
-              name="patterns"
-              control={control}
-              render={({ field }) => (
-                <StringListField
-                  value={field.value as string[]}
-                  onChange={field.onChange}
-                  placeholder="comma-separated; * = all"
-                />
-              )}
-            />
-          </label>
-          <label>
-            Channels
-            <Controller
-              name="channels"
-              control={control}
-              render={({ field }) => (
-                <StringListField
-                  value={field.value as string[]}
-                  onChange={field.onChange}
-                  placeholder="comma-separated; * = all"
-                />
-              )}
-            />
-          </label>
-          <label className="row">
-            <input type="checkbox" {...register('require_mention')} /> Require mention
-          </label>
-          <label>
-            Cooldown (s)
-            <input type="number" {...register('cooldown', { valueAsNumber: true, min: 0 })} />
-          </label>
-        </>
-      )}
-
-      {t === 'mention-trigger' && (
-        <>
-          <label>
-            User
-            <input {...register('user', { required: true })} placeholder="owner or U…" />
-          </label>
-          <label>
-            Target channel
-            <ChannelSelect field="target_channel" />
-          </label>
-          <label>
-            React with
-            <input {...register('react_with')} placeholder="emoji, no colon" />
-          </label>
-          <label className="row">
-            <input type="checkbox" {...register('include_thread_replies')} /> Include thread replies
-          </label>
-          <label className="row">
-            <input type="checkbox" {...register('dedup_per_thread')} /> Dedup per thread
-          </label>
-          <label>
-            Source channels
-            <Controller
-              name="source_channels"
-              control={control}
-              render={({ field }) => (
-                <StringListField
-                  value={(field.value as string[]) ?? []}
-                  onChange={field.onChange}
-                  placeholder="empty = everywhere"
-                />
-              )}
-            />
-          </label>
-        </>
-      )}
-
-      <label>
-        Model
-        <select {...register('model')}>
-          {MODELS.map((m) => (
-            <option key={m || 'default'} value={m}>
-              {m || 'default'}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <label>
-        Prompt
-        <Controller
-          name="prompt"
-          control={control}
-          rules={{ required: true }}
-          render={({ field }) => (
-            <PromptEditor value={(field.value as string) ?? ''} onChange={field.onChange} />
-          )}
-        />
-      </label>
-
-      <div className="row">
-        <button type="submit" disabled={save.isPending || !formState.isDirty}>
-          {editing ? 'Save' : 'Create'}
-        </button>
-        <button type="button" onClick={() => navigate('/automations')}>
-          Cancel
-        </button>
-        {editing && (
-          <button
-            type="button"
-            className="danger"
-            onClick={() => {
-              if (confirm(`Delete "${name}"?`)) del.mutate();
-            }}
-          >
-            Delete
+    <div className="modal-backdrop" onClick={close}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head">
+          <div className="modal-title">{title}</div>
+          <button className="modal-close" onClick={close} aria-label="Close" type="button">
+            ×
           </button>
+        </div>
+
+        {!validType ? (
+          <div className="modal-body">
+            <p className="error">Unknown type: {params.type}</p>
+          </div>
+        ) : (
+          <form className="auto-form" onSubmit={handleSubmit((v) => save.mutate(v))}>
+            <div className="modal-body">
+              {save.error && <p className="error">{(save.error as Error).message}</p>}
+
+              <div className="form-grid">
+                <label>
+                  Name
+                  <input {...register('name', { required: true })} autoFocus />
+                </label>
+                <label>
+                  Model
+                  <select {...register('model')}>
+                    {MODELS.map((m) => (
+                      <option key={m || 'default'} value={m}>
+                        {m || 'default'}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                {t === 'schedule' && (
+                  <>
+                    <label>
+                      Cron
+                      <input {...register('cron', { required: true })} placeholder="45 9 * * 1" />
+                    </label>
+                    <label>
+                      Channel
+                      <ChannelSelect field="channel" />
+                    </label>
+                    <label>
+                      Timezone
+                      <input {...register('timezone')} />
+                    </label>
+                    <label>
+                      cwd
+                      <input {...register('cwd')} placeholder="working directory (optional)" />
+                    </label>
+                    <div className="checks span2">
+                      <label className="check">
+                        <input type="checkbox" {...register('enabled')} /> Enabled
+                      </label>
+                      <label className="check">
+                        <input type="checkbox" {...register('catchup')} /> Catchup
+                      </label>
+                      <label className="check">
+                        <input type="checkbox" {...register('silent')} /> Silent
+                      </label>
+                    </div>
+                  </>
+                )}
+
+                {t === 'trigger' && (
+                  <>
+                    <label>
+                      Patterns
+                      <Controller
+                        name="patterns"
+                        control={control}
+                        render={({ field }) => (
+                          <StringListField
+                            value={field.value as string[]}
+                            onChange={field.onChange}
+                            placeholder="comma-separated; * = all"
+                          />
+                        )}
+                      />
+                    </label>
+                    <label>
+                      Channels
+                      <Controller
+                        name="channels"
+                        control={control}
+                        render={({ field }) => (
+                          <StringListField
+                            value={field.value as string[]}
+                            onChange={field.onChange}
+                            placeholder="comma-separated; * = all"
+                          />
+                        )}
+                      />
+                    </label>
+                    <label>
+                      Cooldown (s)
+                      <input
+                        type="number"
+                        {...register('cooldown', { valueAsNumber: true, min: 0 })}
+                      />
+                    </label>
+                    <div className="checks">
+                      <label className="check">
+                        <input type="checkbox" {...register('enabled')} /> Enabled
+                      </label>
+                      <label className="check">
+                        <input type="checkbox" {...register('require_mention')} /> Require mention
+                      </label>
+                    </div>
+                  </>
+                )}
+
+                {t === 'mention-trigger' && (
+                  <>
+                    <label>
+                      User
+                      <input {...register('user', { required: true })} placeholder="owner or U…" />
+                    </label>
+                    <label>
+                      Target channel
+                      <ChannelSelect field="target_channel" />
+                    </label>
+                    <label>
+                      React with
+                      <input {...register('react_with')} placeholder="emoji, no colon" />
+                    </label>
+                    <label>
+                      Source channels
+                      <Controller
+                        name="source_channels"
+                        control={control}
+                        render={({ field }) => (
+                          <StringListField
+                            value={(field.value as string[]) ?? []}
+                            onChange={field.onChange}
+                            placeholder="empty = everywhere"
+                          />
+                        )}
+                      />
+                    </label>
+                    <div className="checks span2">
+                      <label className="check">
+                        <input type="checkbox" {...register('enabled')} /> Enabled
+                      </label>
+                      <label className="check">
+                        <input type="checkbox" {...register('include_thread_replies')} /> Include
+                        thread replies
+                      </label>
+                      <label className="check">
+                        <input type="checkbox" {...register('dedup_per_thread')} /> Dedup per thread
+                      </label>
+                    </div>
+                  </>
+                )}
+
+                <label className="span2">
+                  Prompt
+                  <Controller
+                    name="prompt"
+                    control={control}
+                    rules={{ required: true }}
+                    render={({ field }) => (
+                      <PromptEditor value={(field.value as string) ?? ''} onChange={field.onChange} />
+                    )}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="modal-foot">
+              {editing && (
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={() => {
+                    if (confirm(`Delete "${name}"?`)) del.mutate();
+                  }}
+                >
+                  Delete
+                </button>
+              )}
+              <div className="spacer" />
+              <button type="button" className="ghost" onClick={close}>
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="primary"
+                disabled={save.isPending || !formState.isDirty}
+              >
+                {editing ? 'Save' : 'Create'}
+              </button>
+            </div>
+          </form>
         )}
       </div>
-    </form>
+    </div>
   );
 }
