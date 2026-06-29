@@ -1,10 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import cronstrue from 'cronstrue';
 import { api } from './api';
-
-/** What the prompt modal needs to render: a heading, optional subtitle, body. */
-type PromptModal = { title: string; subtitle?: string; prompt: string };
 
 /** Capitalise the first character, e.g. "sonnet" → "Sonnet". */
 function cap(s: string): string {
@@ -36,36 +34,6 @@ function Async<T>({
 
 function Badge({ on, label }: { on: boolean; label?: string }) {
   return <span className={`badge ${on ? 'on' : 'off'}`}>{label ?? (on ? 'yes' : 'no')}</span>;
-}
-
-/** Centered modal dialog; closes on backdrop click or the × button. */
-function Modal({
-  title,
-  subtitle,
-  onClose,
-  children,
-}: {
-  title: string;
-  subtitle?: string;
-  onClose: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-head">
-          <div>
-            <div className="modal-title">{title}</div>
-            {subtitle && <div className="mono small">{subtitle}</div>}
-          </div>
-          <button className="modal-close" onClick={onClose} aria-label="Close">
-            ×
-          </button>
-        </div>
-        <div className="modal-body">{children}</div>
-      </div>
-    </div>
-  );
 }
 
 export function ChannelsView() {
@@ -131,15 +99,17 @@ export function ChannelsView() {
 
 export function AutomationsView() {
   const q = useQuery({ queryKey: ['automations'], queryFn: api.automations });
-  const [sel, setSel] = useState<PromptModal | null>(null);
+  const navigate = useNavigate();
   return (
     <Async q={q}>
       {(d) => (
         <>
-          <h3>Schedules ({d.schedules.length})</h3>
+          <div className="row">
+            <h3>Schedules ({d.schedules.length})</h3>
+            <button onClick={() => navigate('/automations/schedule/new')}>New schedule</button>
+          </div>
           <p className="caption">
-            Run a prompt on a cron schedule, posting the result to a channel. Click a row to see its
-            prompt.
+            Run a prompt on a cron schedule, posting the result to a channel. Click a row to edit it.
           </p>
           <table>
             <thead>
@@ -156,11 +126,7 @@ export function AutomationsView() {
                   key={s.name}
                   className="clickable"
                   onClick={() =>
-                    setSel({
-                      title: s.name,
-                      subtitle: `${s.channelLabel} · ${humanCron(s.cron)}`,
-                      prompt: s.prompt,
-                    })
+                    navigate(`/automations/schedule/${encodeURIComponent(s.name)}/edit`)
                   }
                 >
                   <td>
@@ -186,13 +152,10 @@ export function AutomationsView() {
             </tbody>
           </table>
 
-          {sel && (
-            <Modal title={sel.title} subtitle={sel.subtitle} onClose={() => setSel(null)}>
-              <pre className="prompt">{sel.prompt}</pre>
-            </Modal>
-          )}
-
-          <h3>Triggers ({d.triggers.length})</h3>
+          <div className="row">
+            <h3>Triggers ({d.triggers.length})</h3>
+            <button onClick={() => navigate('/automations/trigger/new')}>New trigger</button>
+          </div>
           <p className="caption">
             Fire when a message's text matches a pattern (top-level messages only) and respond in
             the same channel.
@@ -213,11 +176,7 @@ export function AutomationsView() {
                   key={t.name}
                   className="clickable"
                   onClick={() =>
-                    setSel({
-                      title: t.name,
-                      subtitle: `patterns: ${t.patterns.join(', ')}`,
-                      prompt: t.prompt,
-                    })
+                    navigate(`/automations/trigger/${encodeURIComponent(t.name)}/edit`)
                   }
                 >
                   <td>{t.name}</td>
@@ -232,7 +191,12 @@ export function AutomationsView() {
             </tbody>
           </table>
 
-          <h3>Mention triggers ({d.mention_triggers.length})</h3>
+          <div className="row">
+            <h3>Mention triggers ({d.mention_triggers.length})</h3>
+            <button onClick={() => navigate('/automations/mention-trigger/new')}>
+              New mention trigger
+            </button>
+          </div>
           <p className="caption">
             Fire when a specific user is @-mentioned (any channel, including thread replies) and
             forward a summary to a separate channel.
@@ -252,11 +216,7 @@ export function AutomationsView() {
                   key={m.name}
                   className="clickable"
                   onClick={() =>
-                    setSel({
-                      title: m.name,
-                      subtitle: `@${m.user} → ${m.target_channel}`,
-                      prompt: m.prompt,
-                    })
+                    navigate(`/automations/mention-trigger/${encodeURIComponent(m.name)}/edit`)
                   }
                 >
                   <td>{m.name}</td>
