@@ -1,24 +1,17 @@
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { NavLink, Navigate, Routes, Route } from 'react-router-dom';
 import { api } from './api';
-import {
-  ChannelsView,
-  AutomationsView,
-  ProfilesView,
-  SessionsView,
-  LogsView,
-} from './views';
+import { ChannelsView, AutomationsView, ProfilesView, SessionsView, LogsView } from './views';
 
 const TABS = [
-  { key: 'channels', label: 'Channels', el: <ChannelsView /> },
-  { key: 'automations', label: 'Automations', el: <AutomationsView /> },
-  { key: 'profiles', label: 'Profiles', el: <ProfilesView /> },
-  { key: 'sessions', label: 'Sessions', el: <SessionsView /> },
-  { key: 'logs', label: 'Logs', el: <LogsView /> },
+  { to: '/channels', label: 'Channels' },
+  { to: '/automations', label: 'Automations' },
+  { to: '/profiles', label: 'Profiles' },
+  { to: '/sessions', label: 'Sessions' },
+  { to: '/logs', label: 'Logs' },
 ] as const;
 
 export function App() {
-  const [tab, setTab] = useState<(typeof TABS)[number]['key']>('channels');
   const profile = useQuery({ queryKey: ['profile'], queryFn: api.profile });
 
   return (
@@ -29,16 +22,21 @@ export function App() {
       </header>
       <nav>
         {TABS.map((t) => (
-          <button
-            key={t.key}
-            className={tab === t.key ? 'active' : ''}
-            onClick={() => setTab(t.key)}
-          >
+          <NavLink key={t.to} to={t.to} className={({ isActive }) => (isActive ? 'active' : '')}>
             {t.label}
-          </button>
+          </NavLink>
         ))}
       </nav>
-      <main>{TABS.find((t) => t.key === tab)?.el}</main>
+      <main>
+        <Routes>
+          <Route path="/" element={<Navigate to="/channels" replace />} />
+          <Route path="/channels" element={<ChannelsView />} />
+          <Route path="/automations" element={<AutomationsView />} />
+          <Route path="/profiles" element={<ProfilesView />} />
+          <Route path="/sessions" element={<SessionsView />} />
+          <Route path="/logs" element={<LogsView />} />
+        </Routes>
+      </main>
     </div>
   );
 }
