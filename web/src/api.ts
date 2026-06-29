@@ -60,6 +60,27 @@ async function get<T>(path: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export type AutomationType = 'schedule' | 'trigger' | 'mention-trigger';
+
+async function mutate<T>(path: string, method: string, body?: unknown): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: body ? { 'content-type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) {
+    let msg = `${path} → ${res.status}`;
+    try {
+      const j = (await res.json()) as { errors?: string[]; error?: string };
+      msg = Array.isArray(j.errors) ? j.errors.join('; ') : (j.error ?? msg);
+    } catch {
+      /* non-JSON error body */
+    }
+    throw new Error(msg);
+  }
+  return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
 export const api = {
   profile: () => get<{ profile: string }>('/profile'),
   channels: () => get<{ channels: ChannelRow[]; defaultModel: string }>('/channels'),
@@ -76,4 +97,12 @@ export const api = {
     get<{ file: string; exists: boolean; size: number; lines: string[] }>(
       `/logs?limit=400&error=${error}`,
     ),
+  getAutomation: (type: AutomationType, name: string) =>
+    get<Schedule | Trigger | MentionTrigger>(`/automations/${type}/${encodeURIComponent(name)}`),
+  createAutomation: (type: AutomationType, body: unknown) =>
+    mutate(`/automations/${type}`, 'POST', body),
+  updateAutomation: (type: AutomationType, name: string, body: unknown) =>
+    mutate(`/automations/${type}/${encodeURIComponent(name)}`, 'PUT', body),
+  deleteAutomation: (type: AutomationType, name: string) =>
+    mutate(`/automations/${type}/${encodeURIComponent(name)}`, 'DELETE'),
 };
