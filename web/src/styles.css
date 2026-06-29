@@ -50,6 +50,7 @@ nav {
 }
 
 nav button,
+nav a,
 .row button {
   background: none;
   border: none;
@@ -58,9 +59,11 @@ nav button,
   cursor: pointer;
   border-bottom: 2px solid transparent;
   font-size: 14px;
+  text-decoration: none;
 }
 
-nav button.active {
+nav button.active,
+nav a.active {
   color: var(--text);
   border-bottom-color: var(--accent);
 }
