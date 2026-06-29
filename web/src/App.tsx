@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { NavLink, Navigate, Routes, Route } from 'react-router-dom';
 import { api } from './api';
 import { ChannelsView, AutomationsView, ProfilesView, SessionsView, LogsView } from './views';
+import { AutomationForm } from './AutomationForm';
 
 const TABS = [
   { to: '/channels', label: 'Channels' },
@@ -32,6 +33,8 @@ export function App() {
           <Route path="/" element={<Navigate to="/channels" replace />} />
           <Route path="/channels" element={<ChannelsView />} />
           <Route path="/automations" element={<AutomationsView />} />
+          <Route path="/automations/:type/new" element={<AutomationForm />} />
+          <Route path="/automations/:type/:name/edit" element={<AutomationForm />} />
           <Route path="/profiles" element={<ProfilesView />} />
           <Route path="/sessions" element={<SessionsView />} />
           <Route path="/logs" element={<LogsView />} />

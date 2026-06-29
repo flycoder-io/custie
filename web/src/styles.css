@@ -258,3 +258,24 @@ tr.clickable:hover td {
   white-space: pre-wrap;
   outline: none;
 }
+
+.auto-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 640px;
+}
+.auto-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+}
+.auto-form label.row {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+.auto-form .danger {
+  color: #b00;
+}
