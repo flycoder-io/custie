@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
+import cronstrue from 'cronstrue';
 import { api, type AutomationType } from './api';
 import { PromptEditor } from './PromptEditor';
 import { StringListField } from './StringListField';
@@ -66,6 +67,17 @@ const TITLES: Record<AutomationType, string> = {
   trigger: 'trigger',
   'mention-trigger': 'mention trigger',
 };
+
+/** Live human-readable cron preview; turns red on an unparseable expression. */
+function CronHint({ expr }: { expr: string }) {
+  const trimmed = (expr ?? '').trim();
+  if (!trimmed) return <span className="field-hint">5 fields: min hour day month weekday</span>;
+  try {
+    return <span className="field-hint">{cronstrue.toString(trimmed, { verbose: false })}</span>;
+  } catch {
+    return <span className="field-hint error">Invalid cron expression</span>;
+  }
+}
 
 /** A labelled on/off switch backed by a react-hook-form `register(...)` result. */
 function Switch({
@@ -198,6 +210,7 @@ export function AutomationForm() {
                     <label>
                       Cron
                       <input {...register('cron', { required: true })} placeholder="45 9 * * 1" />
+                      <CronHint expr={watch('cron') as string} />
                     </label>
                     <label>
                       Channel

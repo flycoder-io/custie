@@ -1,11 +1,9 @@
-import { useEditor, EditorContent } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
-import { useEffect } from 'react';
-
 /**
- * Plain-text prompt editor backed by TipTap. The stored value is the editor's
- * plain text (`getText()`), so newlines are preserved and no markdown/HTML is
- * introduced — the prompt is fed verbatim to the Claude CLI.
+ * Plain-text prompt editor. The prompt is fed verbatim to the Claude CLI, so a
+ * native <textarea> is the right tool: newlines round-trip exactly, with no
+ * HTML/markdown escaping or block-separator quirks. (A rich-text editor such as
+ * TipTap collapses plain-text newlines on load and rejoins blocks with `\n\n`
+ * on save, corrupting multi-line prompts.)
  */
 export function PromptEditor({
   value,
@@ -14,21 +12,13 @@ export function PromptEditor({
   value: string;
   onChange: (v: string) => void;
 }) {
-  const editor = useEditor({
-    extensions: [StarterKit],
-    content: value,
-    // main.tsx renders under StrictMode; defer first render to avoid the
-    // double-invoke hydration warning TipTap emits otherwise.
-    immediatelyRender: false,
-    onUpdate: ({ editor }) => onChange(editor.getText()),
-  });
-
-  // Sync external resets (e.g. loading an automation into the form).
-  useEffect(() => {
-    if (editor && editor.getText() !== value) {
-      editor.commands.setContent(value, false);
-    }
-  }, [value, editor]);
-
-  return <EditorContent className="prompt-editor" editor={editor} />;
+  return (
+    <textarea
+      className="prompt-area"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      spellCheck={false}
+      rows={10}
+    />
+  );
 }

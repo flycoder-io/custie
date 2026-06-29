@@ -384,13 +384,34 @@ tr.clickable:hover td {
   gap: 16px;
 }
 
-.prompt-editor .ProseMirror {
-  min-height: 7rem;
-  max-height: 14rem;
-  overflow: auto;
+.prompt-area {
+  width: 100%;
+  min-height: 8rem;
+  max-height: 18rem;
+  resize: vertical;
   background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  padding: 8px 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12.5px;
   line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.prompt-area:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.field-hint {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.field-hint.error {
+  color: #f85149;
 }
 
 /* Footer pinned below the scrollable body */
