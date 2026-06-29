@@ -245,3 +245,13 @@ tr.clickable:hover td {
   max-height: 70vh;
   overflow: auto;
 }
+
+.prompt-editor .ProseMirror {
+  min-height: 8rem;
+  border: 1px solid var(--border, #444);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  font-family: ui-monospace, monospace;
+  white-space: pre-wrap;
+  outline: none;
+}
