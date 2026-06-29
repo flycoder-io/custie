@@ -5,6 +5,7 @@ import { paths } from '../paths';
 import { getProfile } from '../profile';
 import { loadChannels } from '../channels';
 import { loadAutomations } from '../automations/config';
+import { createAutomationWriteRouter } from './automations-routes';
 import { listProfiles, isServiceRunning } from '../commands/profiles';
 import { listMemberChannels, lookupById } from '../store/channel-cache';
 import { SessionStore } from '../store/session-store';
@@ -108,6 +109,9 @@ export function createApiRouter(): Hono {
       })),
     });
   });
+
+  // Write routes (CRUD) for automations, mounted under the same prefix.
+  api.route('/automations', createAutomationWriteRouter());
 
   api.get('/profiles', (c) => {
     const active = getProfile();
