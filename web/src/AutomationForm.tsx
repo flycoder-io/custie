@@ -10,6 +10,17 @@ import { StringListField } from './StringListField';
 const TYPES: AutomationType[] = ['schedule', 'trigger', 'mention-trigger'];
 const MODELS = ['', 'sonnet', 'opus', 'haiku'];
 
+const CRON_PRESETS = [
+  { label: 'Every 15 min', expr: '*/15 * * * *' },
+  { label: 'Hourly', expr: '0 * * * *' },
+  { label: 'Daily 9am', expr: '0 9 * * *' },
+  { label: 'Weekdays 9am', expr: '0 9 * * 1-5' },
+  { label: 'Mondays 9am', expr: '0 9 * * 1' },
+  { label: '1st of month', expr: '0 9 1 * *' },
+];
+
+const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+
 type FormValues = Record<string, unknown>;
 
 function defaultsFor(type: AutomationType): FormValues {
@@ -116,13 +127,27 @@ export function AutomationForm() {
     enabled: editing && validType,
   });
 
-  const { register, handleSubmit, control, reset, watch, formState } = useForm<FormValues>({
-    defaultValues: defaultsFor(validType ? t : 'schedule'),
-  });
+  const { register, handleSubmit, control, reset, watch, setValue, getValues, formState } =
+    useForm<FormValues>({
+      defaultValues: defaultsFor(validType ? t : 'schedule'),
+    });
 
   useEffect(() => {
     if (editing && existing.data) reset(existing.data as unknown as FormValues);
   }, [editing, existing.data, reset]);
+
+  // Normalise a stored channel ID to its `#name` once the channel list loads,
+  // so the dropdown shows a readable name and never surfaces raw IDs.
+  useEffect(() => {
+    const list = channels.data?.channels;
+    if (!list) return;
+    for (const f of ['channel', 'target_channel'] as const) {
+      const v = getValues(f) as string | undefined;
+      if (!v) continue;
+      const byId = list.find((c) => c.id === v);
+      if (byId) setValue(f, `#${byId.name}`, { shouldDirty: false });
+    }
+  }, [channels.data, existing.data, getValues, setValue]);
 
   const save = useMutation({
     mutationFn: (values: FormValues) =>
@@ -144,18 +169,16 @@ export function AutomationForm() {
   });
 
   const channelOptions = channels.data?.channels ?? [];
+  const defaultModel = channels.data?.defaultModel ?? '';
   const ChannelSelect = ({ field }: { field: string }) => {
     const current = (watch(field) as string) ?? '';
-    // Preserve a stored value that isn't a `#name` option (e.g. a raw channel ID),
-    // so editing doesn't silently drop it. Label it with the channel name if known.
+    // An unresolved value (e.g. an ID for a channel the bot can't see) is kept as
+    // a fallback option so editing never silently drops it.
     const known = channelOptions.some((c) => `#${c.name}` === current);
-    const byId = channelOptions.find((c) => c.id === current);
     return (
       <select {...register(field, { required: true })}>
         <option value="">— select channel —</option>
-        {current && !known && (
-          <option value={current}>{byId ? `#${byId.name} (${current})` : current}</option>
-        )}
+        {current && !known && <option value={current}>{current}</option>}
         {channelOptions.map((c) => (
           <option key={c.id} value={`#${c.name}`}>
             #{c.name}
@@ -199,7 +222,7 @@ export function AutomationForm() {
                   <select {...register('model')}>
                     {MODELS.map((m) => (
                       <option key={m || 'default'} value={m}>
-                        {m || 'default'}
+                        {m ? cap(m) : `${cap(defaultModel) || 'Default'} (default)`}
                       </option>
                     ))}
                   </select>
@@ -211,6 +234,20 @@ export function AutomationForm() {
                       Cron
                       <input {...register('cron', { required: true })} placeholder="45 9 * * 1" />
                       <CronHint expr={watch('cron') as string} />
+                      <div className="cron-presets">
+                        {CRON_PRESETS.map((p) => (
+                          <button
+                            key={p.expr}
+                            type="button"
+                            className="chip"
+                            onClick={() =>
+                              setValue('cron', p.expr, { shouldDirty: true, shouldValidate: true })
+                            }
+                          >
+                            {p.label}
+                          </button>
+                        ))}
+                      </div>
                     </label>
                     <label>
                       Channel
