@@ -275,8 +275,7 @@ tr.clickable:hover td {
   gap: 14px 16px;
 }
 
-.form-grid > label,
-.auto-form label {
+.form-grid > label {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -375,6 +374,30 @@ tr.clickable:hover td {
 
 .switch input:focus-visible + .track {
   box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+}
+
+/* Info badge with a native tooltip */
+.info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1px solid var(--muted);
+  color: var(--muted);
+  font-size: 10px;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1;
+  cursor: help;
+}
+
+.info:hover,
+.info:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+  outline: none;
 }
 
 /* Header: Enabled toggle next to the close button */

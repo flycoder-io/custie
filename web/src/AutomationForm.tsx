@@ -90,13 +90,24 @@ function CronHint({ expr }: { expr: string }) {
   }
 }
 
+/** Small info badge that shows `text` as a native tooltip on hover/focus. */
+function InfoIcon({ text }: { text: string }) {
+  return (
+    <span className="info" title={text} tabIndex={0} aria-label={text}>
+      i
+    </span>
+  );
+}
+
 /** A labelled on/off switch backed by a react-hook-form `register(...)` result. */
 function Switch({
   label,
   registration,
+  hint,
 }: {
   label: string;
   registration: ReturnType<ReturnType<typeof useForm>['register']>;
+  hint?: string;
 }) {
   return (
     <label className="switch">
@@ -105,6 +116,7 @@ function Switch({
         <span className="thumb" />
       </span>
       <span className="switch-label">{label}</span>
+      {hint && <InfoIcon text={hint} />}
     </label>
   );
 }
@@ -262,8 +274,16 @@ export function AutomationForm() {
                       <input {...register('cwd')} placeholder="working directory (optional)" />
                     </label>
                     <div className="checks span2">
-                      <Switch label="Catchup" registration={register('catchup')} />
-                      <Switch label="Silent" registration={register('silent')} />
+                      <Switch
+                        label="Catchup"
+                        registration={register('catchup')}
+                        hint="If the bot was offline at the scheduled time, run once on startup to backfill the single most recent missed run."
+                      />
+                      <Switch
+                        label="Silent"
+                        registration={register('silent')}
+                        hint="Don't auto-post the result to the channel. The prompt itself handles any output (e.g. via a script or 'custie slack post')."
+                      />
                     </div>
                   </>
                 )}
@@ -306,7 +326,11 @@ export function AutomationForm() {
                       />
                     </label>
                     <div className="checks">
-                      <Switch label="Require mention" registration={register('require_mention')} />
+                      <Switch
+                        label="Require mention"
+                        registration={register('require_mention')}
+                        hint="Only fire when the bot is @-mentioned, even if the message matches a pattern."
+                      />
                     </div>
                   </>
                 )}
@@ -343,8 +367,13 @@ export function AutomationForm() {
                       <Switch
                         label="Include thread replies"
                         registration={register('include_thread_replies')}
+                        hint="Also fire on mentions inside thread replies, not just top-level messages."
                       />
-                      <Switch label="Dedup per thread" registration={register('dedup_per_thread')} />
+                      <Switch
+                        label="Dedup per thread"
+                        registration={register('dedup_per_thread')}
+                        hint="Only forward one summary per thread, even if the user is mentioned multiple times."
+                      />
                     </div>
                   </>
                 )}
