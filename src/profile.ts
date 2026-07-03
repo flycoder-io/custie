@@ -8,23 +8,52 @@
  * so existing single-instance installs keep working with no migration.
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 const PROFILE_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
 
 export const DEFAULT_PROFILE = 'default';
 
 /**
- * Resolve the active profile name. Returns `default` when unset. Throws on a
- * name that isn't filesystem- and service-label-safe.
+ * Per-request profile override. The dashboard serves multiple profiles from a
+ * single process, so it can't rely on the process-wide `CUSTIE_PROFILE`. Each
+ * request runs inside `runWithProfile()`, and `getProfile()` prefers the value
+ * bound to the current async context. `AsyncLocalStorage` keeps the binding
+ * intact across `await` boundaries, so concurrent requests never leak into each
+ * other the way mutating `process.env` would.
  */
-export function getProfile(): string {
-  const raw = process.env['CUSTIE_PROFILE']?.trim();
-  if (!raw || raw === DEFAULT_PROFILE) return DEFAULT_PROFILE;
-  if (!PROFILE_PATTERN.test(raw)) {
+const profileStore = new AsyncLocalStorage<string>();
+
+/**
+ * Run `fn` with `profile` bound as the active profile for the duration of the
+ * async call, including anything it `await`s. Everything downstream that calls
+ * `getProfile()` (paths, channels, automations, session store) resolves to this
+ * profile. Validates the name up front.
+ */
+export function runWithProfile<T>(profile: string, fn: () => T): T {
+  return profileStore.run(validateProfile(profile), fn);
+}
+
+function validateProfile(raw: string | undefined): string {
+  const name = raw?.trim();
+  if (!name || name === DEFAULT_PROFILE) return DEFAULT_PROFILE;
+  if (!PROFILE_PATTERN.test(name)) {
     throw new Error(
-      `Invalid profile name: "${raw}". Use lowercase letters, digits, and hyphens (must start with a letter or digit).`,
+      `Invalid profile name: "${name}". Use lowercase letters, digits, and hyphens (must start with a letter or digit).`,
     );
   }
-  return raw;
+  return name;
+}
+
+/**
+ * Resolve the active profile name. Prefers a per-request binding set via
+ * `runWithProfile()`, then `CUSTIE_PROFILE`, then `default`. Throws on a name
+ * that isn't filesystem- and service-label-safe.
+ */
+export function getProfile(): string {
+  const bound = profileStore.getStore();
+  if (bound) return bound;
+  return validateProfile(process.env['CUSTIE_PROFILE']);
 }
 
 export function isDefaultProfile(): boolean {

@@ -40,6 +40,17 @@ header h1 {
 .profile {
   color: var(--muted);
   font-size: 13px;
+  margin-left: auto;
+}
+
+.profile-select {
+  color: var(--fg);
+  background: var(--panel, transparent);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 13px;
+  cursor: pointer;
 }
 
 nav {

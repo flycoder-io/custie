@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Hono } from 'hono';
 import { paths } from '../paths';
-import { getProfile } from '../profile';
+import { getProfile, runWithProfile } from '../profile';
 import { loadChannels } from '../channels';
 import { loadAutomations } from '../automations/config';
 import { createAutomationWriteRouter } from './automations-routes';
@@ -48,8 +48,24 @@ function tailFile(file: string, limit: number): string[] {
 export function createApiRouter(): Hono {
   const api = new Hono();
 
-  // The profile this dashboard instance is bound to — surfaced so the SPA can
-  // show "you are viewing profile X" without guessing.
+  // Bind every request to the profile named in `?profile=`, so one dashboard
+  // process can serve multiple profiles. `runWithProfile` keeps the binding
+  // across `await`, so downstream loaders (paths/channels/automations/sessions)
+  // all resolve to the requested profile. An unknown profile is rejected rather
+  // than silently reading a non-existent profile's (empty) files. With no
+  // `?profile=`, the process default (`CUSTIE_PROFILE`) applies.
+  api.use('*', async (c, next) => {
+    const requested = c.req.query('profile');
+    if (!requested) return next();
+    const known = listProfiles();
+    if (!known.includes(requested)) {
+      return c.json({ error: `unknown profile: ${requested}` }, 400);
+    }
+    return runWithProfile(requested, () => next());
+  });
+
+  // The profile this request resolved to — surfaced so the SPA can confirm
+  // which profile it is viewing.
   api.get('/profile', (c) => c.json({ profile: getProfile() }));
 
   // All channels the bot is a member of (from the local channel cache), merged

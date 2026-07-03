@@ -1,6 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { NavLink, Navigate, Routes, Route } from 'react-router-dom';
-import { api } from './api';
+import { api, getActiveProfile, setActiveProfile } from './api';
 import { ChannelsView, AutomationsView, ProfilesView, SessionsView, LogsView } from './views';
 import { AutomationForm } from './AutomationForm';
 
@@ -13,13 +14,50 @@ const TABS = [
 ] as const;
 
 export function App() {
-  const profile = useQuery({ queryKey: ['profile'], queryFn: api.profile });
+  const qc = useQueryClient();
+  const profiles = useQuery({ queryKey: ['profiles'], queryFn: api.profiles });
+  const [selected, setSelected] = useState<string | null>(getActiveProfile());
+
+  // With no explicit selection yet, reflect the server's default profile in the
+  // dropdown (display only — requests stay on the default until the user picks).
+  useEffect(() => {
+    if (selected || !profiles.data) return;
+    const active = profiles.data.profiles.find((p) => p.active)?.name;
+    if (active) setSelected(active);
+  }, [profiles.data, selected]);
+
+  // Switch the viewed profile: point the API helper at it, then refetch every
+  // query so the whole dashboard reloads from the new profile's data.
+  const onSwitch = (name: string) => {
+    setSelected(name);
+    setActiveProfile(name);
+    qc.invalidateQueries();
+  };
 
   return (
     <div className="app">
       <header>
         <h1>Custie</h1>
-        <span className="profile">profile: {profile.data?.profile ?? '…'}</span>
+        <label className="profile">
+          profile:{' '}
+          <select
+            className="profile-select"
+            value={selected ?? ''}
+            onChange={(e) => onSwitch(e.target.value)}
+          >
+            {!selected && (
+              <option value="" disabled>
+                …
+              </option>
+            )}
+            {profiles.data?.profiles.map((p) => (
+              <option key={p.name} value={p.name}>
+                {p.name}
+                {p.running ? ' ●' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
       </header>
       <nav>
         {TABS.map((t) => (
