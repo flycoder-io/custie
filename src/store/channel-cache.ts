@@ -10,11 +10,20 @@ interface ChannelRow {
   updated_at: string;
 }
 
-let db: Database.Database | undefined;
+// One connection per database file. The bot process only ever touches a single
+// profile's DB, but the dashboard serves every profile from one process and
+// resolves `paths.DB_FILE` per request (via the active profile). Keying the
+// cache by resolved file path — instead of a lone singleton — keeps each
+// profile's channel cache isolated, so switching profiles never leaks one
+// profile's channels into another.
+const dbs = new Map<string, Database.Database>();
 
 function getDb(): Database.Database {
-  if (db) return db;
-  db = new Database(paths.DB_FILE);
+  const file = paths.DB_FILE;
+  const existing = dbs.get(file);
+  if (existing) return existing;
+
+  const db = new Database(file);
   db.pragma('journal_mode = WAL');
   db.exec(`
     CREATE TABLE IF NOT EXISTS channels (
@@ -32,6 +41,7 @@ function getDb(): Database.Database {
   } catch {
     // Column already exists
   }
+  dbs.set(file, db);
   return db;
 }
 

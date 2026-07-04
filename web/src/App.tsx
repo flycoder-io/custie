@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { NavLink, Navigate, Routes, Route } from 'react-router-dom';
+import Select, { type StylesConfig } from 'react-select';
 import { api, getActiveProfile, setActiveProfile } from './api';
 import { ChannelsView, AutomationsView, ProfilesView, SessionsView, LogsView } from './views';
 import { AutomationForm } from './AutomationForm';
@@ -12,6 +13,57 @@ const TABS = [
   { to: '/sessions', label: 'Sessions' },
   { to: '/logs', label: 'Logs' },
 ] as const;
+
+interface ProfileOption {
+  value: string;
+  label: string;
+  running: boolean;
+}
+
+// react-select themed to match the dashboard's dark palette (see styles.css).
+const selectStyles: StylesConfig<ProfileOption, false> = {
+  control: (base) => ({
+    ...base,
+    minWidth: 160,
+    minHeight: 30,
+    background: 'var(--panel)',
+    borderColor: 'var(--border)',
+    boxShadow: 'none',
+    ':hover': { borderColor: 'var(--accent)' },
+  }),
+  menu: (base) => ({ ...base, background: 'var(--panel)', border: '1px solid var(--border)' }),
+  option: (base, state) => ({
+    ...base,
+    background: state.isSelected
+      ? 'var(--accent)'
+      : state.isFocused
+        ? 'var(--border)'
+        : 'transparent',
+    color: 'var(--text)',
+    cursor: 'pointer',
+  }),
+  singleValue: (base) => ({ ...base, color: 'var(--text)' }),
+  dropdownIndicator: (base) => ({ ...base, color: 'var(--muted)', padding: 4 }),
+  indicatorSeparator: (base) => ({ ...base, background: 'var(--border)' }),
+};
+
+// A profile row: coloured dot (green = service running, grey = stopped) + name.
+function ProfileLabel({ label, running }: ProfileOption) {
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+      <span
+        title={running ? 'service running' : 'service stopped'}
+        style={{
+          width: 8,
+          height: 8,
+          borderRadius: '50%',
+          background: running ? 'var(--on)' : 'var(--off)',
+        }}
+      />
+      {label}
+    </span>
+  );
+}
 
 export function App() {
   const qc = useQueryClient();
@@ -34,29 +86,29 @@ export function App() {
     qc.invalidateQueries();
   };
 
+  const options: ProfileOption[] = (profiles.data?.profiles ?? []).map((p) => ({
+    value: p.name,
+    label: p.name,
+    running: p.running,
+  }));
+  const value = options.find((o) => o.value === selected) ?? null;
+
   return (
     <div className="app">
       <header>
         <h1>Custie</h1>
         <label className="profile">
           profile:{' '}
-          <select
-            className="profile-select"
-            value={selected ?? ''}
-            onChange={(e) => onSwitch(e.target.value)}
-          >
-            {!selected && (
-              <option value="" disabled>
-                …
-              </option>
-            )}
-            {profiles.data?.profiles.map((p) => (
-              <option key={p.name} value={p.name}>
-                {p.name}
-                {p.running ? ' ●' : ''}
-              </option>
-            ))}
-          </select>
+          <Select<ProfileOption>
+            classNamePrefix="profile-select"
+            styles={selectStyles}
+            options={options}
+            value={value}
+            onChange={(opt) => opt && onSwitch(opt.value)}
+            isSearchable={false}
+            formatOptionLabel={(opt) => <ProfileLabel {...opt} />}
+            placeholder="…"
+          />
         </label>
       </header>
       <nav>

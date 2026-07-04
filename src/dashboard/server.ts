@@ -56,6 +56,18 @@ export async function startDashboardServer(
 
   const app = new Hono();
 
+  // Cache policy: content-hashed bundles under /assets/* are immutable and can
+  // be cached forever; everything else (index.html, the API) must never be
+  // cached, or the browser keeps serving a stale SPA shell after a rebuild.
+  app.use('*', async (c, next) => {
+    await next();
+    if (c.req.path.startsWith('/assets/')) {
+      c.header('Cache-Control', 'public, max-age=31536000, immutable');
+    } else {
+      c.header('Cache-Control', 'no-store');
+    }
+  });
+
   app.route('/api', createApiRouter());
 
   const hasBuild = existsSync(join(WEB_DIST, 'index.html'));

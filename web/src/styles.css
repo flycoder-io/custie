@@ -41,16 +41,64 @@ header h1 {
   color: var(--muted);
   font-size: 13px;
   margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.profile-select {
-  color: var(--fg);
-  background: var(--panel, transparent);
+.dt-search {
+  max-width: 320px;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 6px 10px;
+  background: var(--panel);
+  color: var(--text);
   border: 1px solid var(--border);
   border-radius: 6px;
-  padding: 2px 6px;
   font-size: 13px;
+}
+
+th.sortable {
   cursor: pointer;
+  user-select: none;
+}
+
+th.sortable:hover {
+  color: var(--text);
+}
+
+.group-row {
+  cursor: pointer;
+}
+
+.dt-caret {
+  color: var(--muted);
+  display: inline-block;
+  width: 1em;
+}
+
+.skeleton-bar {
+  display: block;
+  height: 12px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--panel) 25%, var(--border) 37%, var(--panel) 63%);
+  background-size: 400% 100%;
+  animation: skeleton 1.4s ease infinite;
+}
+
+.skeleton-search {
+  width: 220px;
+  height: 30px;
+  margin-bottom: 10px;
+}
+
+@keyframes skeleton {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
 }
 
 nav {
