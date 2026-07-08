@@ -34,6 +34,7 @@
     "@hono/node-server": "^2.0.6",
     "@inquirer/prompts": "^8.3.2",
     "@slack/bolt": "^4.6.0",
+    "@slack/web-api": "^7.15.0",
     "better-sqlite3": "^12.6.2",
     "cron-parser": "^5.5.0",
     "dotenv": "^17.2.4",
