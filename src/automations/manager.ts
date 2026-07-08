@@ -17,9 +17,7 @@ export type OnChangeCallback = () => void;
 export type AnyAutomation = ScheduleAutomation | TriggerAutomation | MentionTrigger;
 
 // Where an automation lives — used by the CLI to mutate the right file.
-export type AutomationSource =
-  | { file: 'automations' }
-  | { file: 'channels'; channelId: string };
+export type AutomationSource = { file: 'automations' } | { file: 'channels'; channelId: string };
 
 export interface LocatedAutomation {
   item: AnyAutomation;
@@ -100,6 +98,46 @@ export class AutomationManager {
 
     const config = loadAutomations();
     config.mention_triggers.push(trigger);
+    saveAutomations(config);
+    this.onChange?.();
+  }
+
+  /**
+   * Replace an automation in `automations.yml` by name, in place (preserving
+   * array position). Supports rename via `next.name`; rejects a rename that
+   * collides with a different automation. Channel-scoped automations are out
+   * of scope here — use the CLI for those.
+   */
+  update(
+    type: 'schedule' | 'trigger' | 'mention-trigger',
+    name: string,
+    next: AnyAutomation,
+  ): void {
+    if (type === 'schedule') {
+      const errors = validateSchedule(next as ScheduleAutomation);
+      if (errors.length) throw new Error(`Invalid schedule: ${errors.join(', ')}`);
+    } else if (type === 'trigger') {
+      const errors = validateTrigger(next as TriggerAutomation);
+      if (errors.length) throw new Error(`Invalid trigger: ${errors.join(', ')}`);
+    } else {
+      const errors = validateMentionTrigger(next as MentionTrigger);
+      if (errors.length) throw new Error(`Invalid mention trigger: ${errors.join(', ')}`);
+    }
+
+    if (next.name !== name && this.allNames().has(next.name)) {
+      throw new Error(`An automation named "${next.name}" already exists`);
+    }
+
+    const config = loadAutomations();
+    const list =
+      type === 'schedule'
+        ? config.schedules
+        : type === 'trigger'
+          ? config.triggers
+          : config.mention_triggers;
+    const idx = (list as AnyAutomation[]).findIndex((a) => a.name === name);
+    if (idx === -1) throw new Error(`Automation "${name}" not found in automations.yml`);
+    (list as AnyAutomation[])[idx] = next;
     saveAutomations(config);
     this.onChange?.();
   }

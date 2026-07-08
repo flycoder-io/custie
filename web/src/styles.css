@@ -40,6 +40,65 @@ header h1 {
 .profile {
   color: var(--muted);
   font-size: 13px;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dt-search {
+  max-width: 320px;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 6px 10px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+th.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+th.sortable:hover {
+  color: var(--text);
+}
+
+.group-row {
+  cursor: pointer;
+}
+
+.dt-caret {
+  color: var(--muted);
+  display: inline-block;
+  width: 1em;
+}
+
+.skeleton-bar {
+  display: block;
+  height: 12px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--panel) 25%, var(--border) 37%, var(--panel) 63%);
+  background-size: 400% 100%;
+  animation: skeleton 1.4s ease infinite;
+}
+
+.skeleton-search {
+  width: 220px;
+  height: 30px;
+  margin-bottom: 10px;
+}
+
+@keyframes skeleton {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
 }
 
 nav {
@@ -50,6 +109,7 @@ nav {
 }
 
 nav button,
+nav a,
 .row button {
   background: none;
   border: none;
@@ -58,9 +118,11 @@ nav button,
   cursor: pointer;
   border-bottom: 2px solid transparent;
   font-size: 14px;
+  text-decoration: none;
 }
 
-nav button.active {
+nav button.active,
+nav a.active {
   color: var(--text);
   border-bottom-color: var(--accent);
 }
@@ -195,6 +257,8 @@ tr.clickable:hover td {
 .modal-body {
   padding: 16px 18px;
   overflow: auto;
+  flex: 1;
+  min-height: 0;
 }
 
 .prompt {
@@ -244,4 +308,261 @@ tr.clickable:hover td {
   word-break: break-all;
   max-height: 70vh;
   overflow: auto;
+}
+
+.prompt-editor .ProseMirror {
+  min-height: 8rem;
+  border: 1px solid var(--border, #444);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  font-family: ui-monospace, monospace;
+  white-space: pre-wrap;
+  outline: none;
+}
+
+/* --- Automation form (modal) --- */
+.auto-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 16px;
+}
+
+.form-grid > label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  min-width: 0;
+}
+
+.form-grid > .span2,
+.form-grid > label.span2 {
+  grid-column: 1 / -1;
+}
+
+/* Inputs / selects share one dark style */
+.auto-form input[type='text'],
+.auto-form input[type='number'],
+.auto-form input:not([type]),
+.auto-form select,
+.string-list input {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  padding: 7px 9px;
+  font-size: 13px;
+  font-family: inherit;
+  width: 100%;
+}
+
+.auto-form input:focus,
+.auto-form select:focus,
+.string-list input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.auto-form select {
+  cursor: pointer;
+}
+
+/* Toggle cluster sits on one row */
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+  align-items: center;
+  padding-top: 4px;
+}
+
+/* On/off switch */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text);
+  user-select: none;
+}
+
+.switch input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.switch .track {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--off);
+  transition: background 0.15s ease;
+}
+
+.switch .thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s ease;
+}
+
+.switch input:checked + .track {
+  background: var(--accent);
+}
+
+.switch input:checked + .track .thumb {
+  transform: translateX(16px);
+}
+
+.switch input:focus-visible + .track {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+}
+
+/* Info badge with a native tooltip */
+.info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1px solid var(--muted);
+  color: var(--muted);
+  font-size: 10px;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1;
+  cursor: help;
+}
+
+.info:hover,
+.info:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+  outline: none;
+}
+
+/* Header: Enabled toggle next to the close button */
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.prompt-area {
+  width: 100%;
+  min-height: 8rem;
+  max-height: 18rem;
+  resize: vertical;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  padding: 8px 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.prompt-area:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.field-hint {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.field-hint.error {
+  color: #f85149;
+}
+
+.cron-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.cron-presets .chip {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  padding: 3px 10px;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.cron-presets .chip:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+/* Footer pinned below the scrollable body */
+.modal-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 18px;
+  border-top: 1px solid var(--border);
+}
+
+.modal-foot .spacer {
+  flex: 1;
+}
+
+.modal-foot button {
+  border-radius: 6px;
+  padding: 7px 14px;
+  font-size: 13px;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+}
+
+.modal-foot .primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #0b1220;
+  font-weight: 600;
+}
+
+.modal-foot .primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.modal-foot .ghost {
+  background: none;
+}
+
+.modal-foot .danger {
+  background: none;
+  border-color: transparent;
+  color: #f85149;
+}
+
+.modal-foot button:not(:disabled):hover {
+  filter: brightness(1.08);
 }
