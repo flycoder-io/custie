@@ -28,6 +28,20 @@ export class SessionStore {
         PRIMARY KEY (channel_id, thread_ts)
       )
     `);
+
+    // Per-thread `!model <name>` override (see commands.ts `parseModelCommand`).
+    // Deliberately a separate table, not a column on `sessions` — a `!model`
+    // command can be the very first message in a thread, before any session
+    // (and its NOT NULL session_id) exists yet.
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS model_overrides (
+        channel_id TEXT NOT NULL,
+        thread_ts TEXT NOT NULL,
+        model TEXT NOT NULL,
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        PRIMARY KEY (channel_id, thread_ts)
+      )
+    `);
   }
 
   getSession(channelId: string, threadTs: string): Session | undefined {
@@ -89,6 +103,30 @@ export class SessionStore {
   deleteSession(channelId: string, threadTs: string): void {
     this.db
       .prepare('DELETE FROM sessions WHERE channel_id = ? AND thread_ts = ?')
+      .run(channelId, threadTs);
+  }
+
+  getModelOverride(channelId: string, threadTs: string): string | undefined {
+    const row = this.db
+      .prepare('SELECT model FROM model_overrides WHERE channel_id = ? AND thread_ts = ?')
+      .get(channelId, threadTs) as { model: string } | undefined;
+    return row?.model;
+  }
+
+  setModelOverride(channelId: string, threadTs: string, model: string): void {
+    this.db
+      .prepare(
+        `INSERT INTO model_overrides (channel_id, thread_ts, model)
+         VALUES (?, ?, ?)
+         ON CONFLICT (channel_id, thread_ts)
+         DO UPDATE SET model = excluded.model, updated_at = datetime('now')`,
+      )
+      .run(channelId, threadTs, model);
+  }
+
+  clearModelOverride(channelId: string, threadTs: string): void {
+    this.db
+      .prepare('DELETE FROM model_overrides WHERE channel_id = ? AND thread_ts = ?')
       .run(channelId, threadTs);
   }
 

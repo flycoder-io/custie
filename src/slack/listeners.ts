@@ -25,6 +25,7 @@ import {
 import { listSkills } from '../claude/skills';
 import {
   parseCommand,
+  parseModelCommand,
   buildSkillsMessage,
   buildHelpMessage,
   buildSkillPrompt,
@@ -150,6 +151,14 @@ async function getThreadParticipants(
     });
     for (const msg of res.messages ?? []) {
       if (msg.user) participants.add(msg.user);
+      // Someone @mentioned in the thread counts as a participant too, even if
+      // they haven't replied yet: addressing "@Sue can you..." makes this a
+      // multi-person conversation, so the bot should stay quiet unless it's
+      // explicitly @mentioned. The bot's own mention is filtered out by the
+      // caller (it drops botId before the 1-on-1 check).
+      if (typeof msg.text === 'string') {
+        for (const m of msg.text.matchAll(USER_MENTION_PATTERN)) participants.add(m[1]!);
+      }
     }
   } catch {
     // ignore
@@ -377,6 +386,24 @@ export function registerListeners(
     threadTs?: string,
     reactTs?: string,
   ): Promise<void> {
+    // `!model <name>` is a local command, not a Claude prompt — it sets which
+    // model handles this thread from now on (overriding the channel default in
+    // channels.yml) and returns without spawning the CLI at all.
+    const modelCommand = parseModelCommand(prompt);
+    if (modelCommand) {
+      const text =
+        modelCommand.action === 'reset'
+          ? '好，這個討論改回用頻道預設的模型了。'
+          : `好，這個討論之後都用 \`${modelCommand.model}\`（只有這個 thread，想改回來就打 \`!model reset\`）。`;
+      if (modelCommand.action === 'reset') {
+        store.clearModelOverride(channelId, sessionKey);
+      } else {
+        store.setModelOverride(channelId, sessionKey, modelCommand.model);
+      }
+      await say({ text, ...(threadTs ? { thread_ts: threadTs } : {}) } as never);
+      return;
+    }
+
     const threadKey = `${channelId}:${sessionKey}`;
     const abortController = new AbortController();
     activeRuns.set(threadKey, abortController);
@@ -486,9 +513,11 @@ export function registerListeners(
       // channels[channelId].cwd ?? CLAUDE_CWD.
       const cwd = resolveCwd(undefined, channelId, claudeCwd);
 
-      // Per-channel model: complex coding channels can opt into a stronger
-      // model (channels.yml `model:`); otherwise the global CUSTIE_MODEL.
-      const effectiveModel = resolveModel(undefined, channelId, model);
+      // Per-thread override (`!model <name>`, stored in SQLite) wins over the
+      // per-channel model (channels.yml `model:`), which wins over the global
+      // CUSTIE_MODEL.
+      const threadModelOverride = store.getModelOverride(channelId, sessionKey);
+      const effectiveModel = resolveModel(threadModelOverride, channelId, model);
 
       // Shared agent options. signal carries cancellation into the subprocess so
       // ALL attempts (first try, transient retry, context-shed retries, poisoned

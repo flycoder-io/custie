@@ -98,3 +98,29 @@ export function buildSkillPrompt(skillName: string): string {
     'Please start it now and ask me for whatever you need to proceed.'
   );
 }
+
+// Model name shortcuts the CLI doesn't recognise directly, mapped to the full
+// model id it does. Anything not listed here passes through unchanged — bare
+// CLI aliases like `opus`/`sonnet`/`haiku`, or a full model id, work as-is.
+const MODEL_ALIASES: Record<string, string> = {
+  fable: 'claude-fable-5',
+};
+
+const MODEL_RESET_WORDS = new Set(['reset', 'default', 'clear']);
+
+export type ModelCommand = { action: 'set'; model: string } | { action: 'reset' };
+
+/**
+ * Parse a `!model <name>` local command — a per-thread override of which
+ * Claude model handles this conversation, independent of the channel's
+ * configured default in `channels.yml`. Only matches when the ENTIRE message
+ * is the command (same convention as the cancel-word check in listeners.ts),
+ * so it never misfires on prose that happens to mention a model name.
+ */
+export function parseModelCommand(text: string): ModelCommand | null {
+  const match = /^!model\s+(\S+)$/i.exec(text.trim());
+  if (!match) return null;
+  const arg = match[1].toLowerCase();
+  if (MODEL_RESET_WORDS.has(arg)) return { action: 'reset' };
+  return { action: 'set', model: MODEL_ALIASES[arg] ?? arg };
+}
