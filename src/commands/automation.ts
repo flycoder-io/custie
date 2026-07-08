@@ -2,7 +2,8 @@ import { WebClient } from '@slack/web-api';
 import { loadEnvFiles, loadConfig } from '../config';
 import { AutomationManager } from '../automations/manager';
 import { runAutomation } from '../automations/runner';
-import { refreshChannelRegistry, resolveCwd, loadChannels } from '../channels';
+import { runScriptAutomation } from '../automations/script-runner';
+import { refreshChannelRegistry, resolveCwd, expandPath, loadChannels } from '../channels';
 import {
   DEFAULT_TIMEZONE,
   type ScheduleAutomation,
@@ -29,7 +30,8 @@ const USAGE = `
     --name <name>                   Name of the schedule
     --cron <expression>             Cron expression
     --channel <#channel>            Target Slack channel
-    --prompt <text>                 Prompt to send to Claude
+    --prompt <text>                 Prompt to send to Claude (mutually exclusive with --script)
+    --script <path>                 Shell script to run directly, no Claude call (mutually exclusive with --prompt)
     --timezone <tz>                 IANA timezone (default: Australia/Sydney)
     --cwd <path>                    Working directory (optional)
     --catchup                       Fire on startup if last run is older than the most recent cron tick
@@ -60,7 +62,8 @@ function getArg(args: string[], flag: string): string | undefined {
 function describeSchedule(s: ScheduleAutomation): string {
   const status = s.enabled ? 'active' : 'disabled';
   const tz = s.timezone ?? DEFAULT_TIMEZONE;
-  return `  schedule  ${s.name} — ${s.cron} (${tz}) → ${s.channel} (${status})`;
+  const kind = s.script ? ` [script: ${s.script}]` : '';
+  return `  schedule  ${s.name} — ${s.cron} (${tz}) → ${s.channel} (${status})${kind}`;
 }
 
 function describeTrigger(t: TriggerAutomation): string {
@@ -131,12 +134,17 @@ function handleAdd(manager: AutomationManager, args: string[]): void {
     const cronExpr = getArg(args, '--cron');
     const channel = getArg(args, '--channel');
     const prompt = getArg(args, '--prompt');
+    const script = getArg(args, '--script');
     const timezone = getArg(args, '--timezone');
     const cwd = getArg(args, '--cwd');
     const catchup = args.includes('--catchup');
 
-    if (!cronExpr || !channel || !prompt) {
-      console.error('--cron, --channel, and --prompt are required for schedules');
+    if (!cronExpr || !channel || (!prompt && !script)) {
+      console.error('--cron, --channel, and one of --prompt/--script are required for schedules');
+      process.exit(1);
+    }
+    if (prompt && script) {
+      console.error('specify only one of --prompt or --script, not both');
       process.exit(1);
     }
 
@@ -145,6 +153,7 @@ function handleAdd(manager: AutomationManager, args: string[]): void {
       enabled: true,
       cron: cronExpr,
       prompt,
+      script,
       channel,
       timezone,
       cwd,
@@ -254,15 +263,26 @@ async function handleRun(manager: AutomationManager, name: string): Promise<void
 
   loadEnvFiles();
   const config = loadConfig();
-  const client = new WebClient(config.slackBotToken);
 
   // Populate the channel registry so resolveCwd() can apply the channel layer.
   refreshChannelRegistry();
 
   console.log(`Running "${name}"...`);
+
+  if (automation.script) {
+    await runScriptAutomation({
+      name: automation.name,
+      script: expandPath(automation.script),
+      cwd: resolveCwd(automation.cwd, automation.channel, config.claudeCwd),
+    });
+    console.log('Done.');
+    return;
+  }
+
+  const client = new WebClient(config.slackBotToken);
   await runAutomation({
     name: automation.name,
-    prompt: automation.prompt,
+    prompt: automation.prompt!,
     channel: automation.channel,
     cwd: resolveCwd(automation.cwd, automation.channel, config.claudeCwd),
     botName: config.botName,

@@ -10,7 +10,16 @@ export interface ScheduleAutomation {
   name: string;
   enabled: boolean;
   cron: string;
-  prompt: string;
+  /** Prompt to send to Claude. Mutually exclusive with `script`. */
+  prompt?: string;
+  /**
+   * Path to a shell script to run directly instead of spawning Claude. Use
+   * for deterministic checks (e.g. "is X still connected?") where an AI call
+   * would be unnecessary cost/latency — the script handles its own
+   * conditional Slack posting (e.g. via `custie slack post`). Mutually
+   * exclusive with `prompt`.
+   */
+  script?: string;
   channel: string;
   timezone?: string;
   cwd?: string;
@@ -109,7 +118,8 @@ export function validateSchedule(s: ScheduleAutomation, opts: ValidateOpts = {})
   if (!s.name) errors.push('name is required');
   if (!s.cron) errors.push('cron expression is required');
   else if (!cron.validate(s.cron)) errors.push(`invalid cron expression: ${s.cron}`);
-  if (!s.prompt) errors.push('prompt is required');
+  if (!s.prompt && !s.script) errors.push('either prompt or script is required');
+  if (s.prompt && s.script) errors.push('specify only one of prompt or script, not both');
   if (!opts.nested && !s.channel) errors.push('channel is required');
   return errors;
 }

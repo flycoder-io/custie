@@ -2,10 +2,11 @@ import { watch, type FSWatcher } from 'node:fs';
 import type { App } from '@slack/bolt';
 import type { Config } from '../config';
 import { paths } from '../paths';
-import { refreshChannelRegistry, resolveCwd } from '../channels';
+import { refreshChannelRegistry, resolveCwd, expandPath } from '../channels';
 import type { AutomationRunStore } from '../store/automation-run-store';
 import { loadEffectiveAutomations } from './config';
 import { runAutomation } from './runner';
+import { runScriptAutomation } from './script-runner';
 import { AutomationManager } from './manager';
 import { Scheduler } from './scheduler';
 import { TriggerEngine } from './triggers';
@@ -47,10 +48,20 @@ export function initAutomations(
     scheduler.unregisterAll();
     for (const schedule of automations.schedules) {
       if (!schedule.enabled) continue;
+      if (schedule.script) {
+        scheduler.register(schedule, () =>
+          runScriptAutomation({
+            name: schedule.name,
+            script: expandPath(schedule.script!),
+            cwd: resolveCwd(schedule.cwd, schedule.channel, config.claudeCwd),
+          }),
+        );
+        continue;
+      }
       scheduler.register(schedule, () =>
         runAutomation({
           name: schedule.name,
-          prompt: schedule.prompt,
+          prompt: schedule.prompt!,
           channel: schedule.channel,
           cwd: resolveCwd(schedule.cwd, schedule.channel, config.claudeCwd),
           botName: config.botName,
