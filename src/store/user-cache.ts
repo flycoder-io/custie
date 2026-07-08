@@ -1,6 +1,26 @@
 import Database from 'better-sqlite3';
 import type { WebClient } from '@slack/web-api';
+import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { paths } from '../paths';
+
+// Refreshed daily by ~/.config/custie/scripts/refresh_slack_users.sh via Playwright,
+// independent of the `users:read` Slack API scope. Used as a fallback when the
+// SQLite cache below hasn't been populated (e.g. the scope was never granted).
+const JSON_USER_CACHE_PATH = join(homedir(), '.config', 'custie', 'slack_users.json');
+
+function lookupUserInJsonCache(id: string): { real_name?: string; display_name?: string; name?: string } | undefined {
+  if (!existsSync(JSON_USER_CACHE_PATH)) return undefined;
+  try {
+    const parsed = JSON.parse(readFileSync(JSON_USER_CACHE_PATH, 'utf8')) as {
+      users?: Record<string, { real_name?: string; display_name?: string; name?: string }>;
+    };
+    return parsed.users?.[id];
+  } catch {
+    return undefined;
+  }
+}
 
 interface UserRow {
   id: string;
@@ -49,11 +69,14 @@ export function listActiveUsers(): UserRow[] {
     .all() as UserRow[];
 }
 
-// Best display label for a user — prefers real_name, falls back to display_name, name, then id.
+// Best display label for a user — prefers real_name, falls back to display_name, name,
+// then the JSON cache, then id. Never invent a name for an unresolved id.
 export function displayNameFor(id: string): string {
   const row = lookupUserById(id);
-  if (!row) return id;
-  return row.real_name || row.display_name || row.name || id;
+  if (row) return row.real_name || row.display_name || row.name || id;
+  const jsonRow = lookupUserInJsonCache(id);
+  if (jsonRow) return jsonRow.real_name || jsonRow.display_name || jsonRow.name || id;
+  return id;
 }
 
 export async function refreshUserCache(client: WebClient): Promise<void> {
