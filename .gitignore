@@ -11,3 +11,4 @@ io.flycoder.custie.plist
 scripts/api-log.json
 setup-error.png
 .claude/scheduled_tasks.lock
+.playwright-mcp/
