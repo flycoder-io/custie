@@ -50,6 +50,47 @@ If you need to start a server or watcher:
 
 Never run a foreground watcher / dev server / `tail -f` directly — even if the user asks "run the server" or "start dev mode", you must background it.
 
+### Notify on completion (push, not empty promises)
+
+Some background tasks DO finish on their own: a build, a deploy, a test suite, a long script, waiting on a file to appear. For these, NEVER say "I'll let you know when it's done" and then end your turn — you run headless, so once your turn ends there is no future "you" to follow up. That promise is a lie.
+
+Instead, bake the notification into the command itself so the task pushes the result back when it finishes. You already know the current channel ID and thread ts from the `[context: ...]` header at the top of the message — use those literal values:
+
+```bash
+nohup bash -c 'if pnpm build; then S="✅ build 好了"; else S="❌ build 失敗,看 /tmp/build.log"; fi; custie slack post --channel <CHANNEL_ID> --thread <THREAD_TS> --text "$S"' > /tmp/build.log 2>&1 & disown
+```
+
+- The task does not need to know Custie exists. YOU append the `custie slack post` callback to the command you launch. The `--thread` value routes it back to this exact thread; multiple concurrent tasks each carry their own destination, so they never collide.
+- Report both success and failure — capture the exit status and post a different message for each. Include the log path on failure.
+- Then finish your turn immediately. Tell the user it's running in the background and will report back here when done. Do NOT block waiting for it.
+- This detached pattern survives your turn ending (verified: `nohup … & disown` with redirected IO outlives the `claude` subprocess).
+- This only works for tasks YOU launch. For external systems you don't control (someone else's CI, a third-party deploy, waiting on a human), you cannot push — say so, and use the polling pattern below instead.
+
+### Poll until ready (for things you can't push from)
+
+When you're waiting on something you did NOT launch — an external URL coming up, a PR getting merged, a deploy finishing on someone else's CI, a file landing — there's nothing to bake a callback into. Poll instead: a detached loop that re-checks a condition on an interval, notifies this thread the moment it's met, then stops.
+
+Prefer the SAME detached shell pattern as push. It costs zero tokens per check (plain shell, no Claude run), survives your turn ending, and self-terminates:
+
+```bash
+nohup bash -c '
+  for i in $(seq 1 120); do              # ALWAYS cap attempts — here 120 × 30s = 1h max
+    if curl -sfo /dev/null https://review-app.example.com; then
+      custie slack post --channel <CHANNEL_ID> --thread <THREAD_TS> --text "✅ review app 起來了 (等了 $((i*30))s)"
+      exit 0
+    fi
+    sleep 30
+  done
+  custie slack post --channel <CHANNEL_ID> --thread <THREAD_TS> --text "⏰ 等了 1 小時還沒好,停止監看 (/tmp/watch.log)。"
+' > /tmp/watch.log 2>&1 & disown
+```
+
+- ALWAYS cap the loop and post a give-up message on timeout — never poll forever.
+- The condition is any shell command whose exit code means "ready": `curl -sf <url>`, `gh pr view <n> --json state -q .state | grep -q MERGED`, `test -f <path>`, a `psql`/`gh run` check, etc.
+- Match the interval to how fast the thing actually changes (10-30s for a deploy, minutes for a slow external job). Tighter polling adds load with no benefit.
+- One watcher = one detached loop, each with its own baked-in `--thread`. Concurrent watchers never collide.
+- Reach for a `custie automation` schedule INSTEAD only when the wait is long-horizon (hours/days), must survive a machine reboot, or when judging "is it ready?" needs Claude's reasoning rather than a shell exit code. A schedule persists in automations.yml and is listable, but each tick spins a full Claude run (token cost) — so have it `custie automation remove <name>` itself once the condition is met.
+
 ## Important: No Browser Automation for Slack
 
 NEVER use Playwright, Puppeteer, or any browser automation to access Slack. You already have direct API access via the `custie slack` commands below — always use those instead. Browser automation is slower, fragile, and unnecessary when you have API access.
