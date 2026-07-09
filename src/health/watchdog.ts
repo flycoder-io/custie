@@ -23,6 +23,11 @@ export interface WatchdogOpts {
   // resolve at unhealthy-time we skip exit and keep waiting, since launchd
   // would just respawn us into the same DNS failure. Default 'slack.com'.
   dnsCheckHost?: string;
+  // Seams for testing. `checkDnsBroken` decides whether the network is down;
+  // `exit` terminates the process so launchd/systemd respawns us. Defaulted to
+  // the real implementations so production behaviour is unchanged.
+  checkDnsBroken?: (host: string) => Promise<boolean>;
+  exit?: (code: number) => void;
 }
 
 const ts = () => new Date().toISOString();
@@ -41,18 +46,22 @@ export function startWatchdog(opts: WatchdogOpts): { stop: () => void } {
   const startupTimeoutMs = opts.startupTimeoutMs ?? 5 * 60 * 1000;
   const probeIntervalMs = opts.probeIntervalMs ?? 5 * 60 * 1000;
   const dnsCheckHost = opts.dnsCheckHost ?? 'slack.com';
+  const checkDnsBroken = opts.checkDnsBroken ?? isDnsBroken;
+  const exit = opts.exit ?? ((code: number) => process.exit(code));
   const onUnhealthy =
     opts.onUnhealthy ??
     (async (reason: string) => {
-      if (await isDnsBroken(dnsCheckHost)) {
+      // DNS still broken means the whole network is down — exiting would just
+      // respawn us into the same failure. Stay alive; the watchdog re-arms and
+      // keeps probing until DNS resolves (i.e. the network comes back).
+      if (await checkDnsBroken(dnsCheckHost)) {
         console.warn(
           `[${ts()}] [watchdog] ${reason} — DNS for ${dnsCheckHost} is unresolved, staying alive and waiting for network`,
         );
-        armUnhealthyTimer(reason);
         return;
       }
       console.error(`[${ts()}] [watchdog] UNHEALTHY: ${reason} — exiting for launchd to respawn`);
-      process.exit(1);
+      exit(1);
     });
 
   let connected = false;
@@ -61,8 +70,17 @@ export function startWatchdog(opts: WatchdogOpts): { stop: () => void } {
 
   const armUnhealthyTimer = (reason: string) => {
     if (unhealthyTimer) return;
-    unhealthyTimer = setTimeout(() => {
-      onUnhealthy(reason);
+    unhealthyTimer = setTimeout(async () => {
+      // Clear the handle before running the handler so re-arming from within
+      // (or below) actually installs a new timer instead of being swallowed by
+      // the `if (unhealthyTimer) return` guard. Without this the watchdog fell
+      // silent after the first check and never noticed the network recover.
+      unhealthyTimer = undefined;
+      await onUnhealthy(reason);
+      // Keep watching until we either reconnect or exit. onUnhealthy returns
+      // (rather than exiting) while the network is down; re-arm so the next
+      // check can catch the moment it comes back.
+      if (!connected) armUnhealthyTimer(reason);
     }, unhealthyTimeoutMs);
   };
 
