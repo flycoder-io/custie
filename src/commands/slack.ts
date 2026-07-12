@@ -13,6 +13,7 @@ import {
   displayNameFor,
 } from '../store/user-cache';
 import { markdownToBlocks, blockToFallbackText } from '../slack/blocks';
+import { uploadImage } from '../slack/image-uploader';
 
 const USAGE = `
   Usage: custie slack <subcommand> [options]
@@ -25,6 +26,7 @@ const USAGE = `
     history <name-or-id>            Show recent channel messages
     thread <name-or-id> <ts>        Show all replies in a thread (parent + replies)
     post --channel <ch> --text <t> [--thread <ts>] [--markdown]  Post a message (--markdown converts standard markdown to Slack Block Kit)
+    upload --channel <ch> --file <path> [--thread <ts>] [--text <t>]  Upload an image, resized to a sane display width
     delete --channel <ch> --ts <t>  Delete a bot message
 
   Options:
@@ -277,6 +279,22 @@ async function postMessage(client: WebClient, args: string[]): Promise<void> {
   console.log(`Message posted to #${channelArg} (ts: ${postResult.ts})`);
 }
 
+async function uploadImageCmd(client: WebClient, args: string[]): Promise<void> {
+  const channelArg = getArg(args, '--channel');
+  const filePath = getArg(args, '--file');
+  const threadTs = getArg(args, '--thread');
+  const text = getArg(args, '--text');
+
+  if (!channelArg || !filePath) {
+    console.error('--channel and --file are required');
+    process.exit(1);
+  }
+
+  const channelId = await resolveChannelId(client, channelArg);
+  await uploadImage(client, { channel: channelId, filePath, threadTs, text });
+  console.log(`Image uploaded to #${channelArg}`);
+}
+
 export async function runSlackCmd(args: string[]): Promise<void> {
   const subcommand = args[0];
   const limit = parseInt(getArg(args, '--limit') ?? '100', 10);
@@ -337,6 +355,12 @@ export async function runSlackCmd(args: string[]): Promise<void> {
     case 'post': {
       const client = createClient();
       await postMessage(client, args.slice(1));
+      break;
+    }
+
+    case 'upload': {
+      const client = createClient();
+      await uploadImageCmd(client, args.slice(1));
       break;
     }
 

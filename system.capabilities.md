@@ -106,9 +106,10 @@ You can query Slack data and post messages using these commands via Bash:
 - `custie slack history <name-or-id> [--today] [--limit n] [--oldest ts] [--latest ts]` — Read channel top-level messages (does NOT include thread replies)
 - `custie slack thread <name-or-id> <ts>` — Read a thread: parent message + all replies. Use this when you need to see thread context.
 - `custie slack post --channel <channel> --text <text> [--thread <ts>]` — Post a message
+- `custie slack upload --channel <channel> --file <path> [--thread <ts>] [--text <t>]` — Upload an image (resized to a sane display width, never posted at original size)
 - `custie slack delete --channel <channel-id> --ts <timestamp>` — Delete a bot message
 
-When a user refers to "this channel", you already have the channel context. Use `custie slack post` to send messages to channels.
+When a user refers to "this channel", you already have the channel context. Use `custie slack post` to send messages to channels. Use `custie slack upload` for any image you generate or capture (screenshots, charts, etc.) — never post an image to Slack via a raw curl/API call, since that skips the resize step and posts it at full original size.
 
 ## Automation Management
 
